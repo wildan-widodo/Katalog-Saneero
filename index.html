@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SANEERO — Gudang &amp; Katalog Grosir</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    .modal-backdrop { background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); }
+    .btn-tap:active { transform: scale(0.98); }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+  <div id="toast" class="fixed top-4 right-4 z-[90] hidden max-w-xs rounded-xl bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-lg"></div>
+
+  <!-- PIN Overlay -->
+  <div id="pinOverlay" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/90 p-4">
+    <div class="w-full max-w-xs rounded-2xl bg-white p-6 shadow-2xl">
+      <div class="mb-4 text-center">
+        <div class="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-sm font-bold text-white">GD</div>
+        <h1 class="text-base font-bold text-slate-900">SANEERO Gudang &amp; Katalog</h1>
+        <p class="text-[11px] text-slate-500">Masukkan PIN Divisi Gudang</p>
+      </div>
+      <div id="pinDots" class="mb-3 flex justify-center gap-2.5">
+        <span class="h-3 w-3 rounded-full bg-slate-200"></span>
+        <span class="h-3 w-3 rounded-full bg-slate-200"></span>
+        <span class="h-3 w-3 rounded-full bg-slate-200"></span>
+        <span class="h-3 w-3 rounded-full bg-slate-200"></span>
+      </div>
+      <p id="pinError" class="mb-2 hidden text-center text-xs text-rose-600">PIN salah.</p>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-pin="1" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">1</button>
+        <button type="button" data-pin="2" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">2</button>
+        <button type="button" data-pin="3" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">3</button>
+        <button type="button" data-pin="4" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">4</button>
+        <button type="button" data-pin="5" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">5</button>
+        <button type="button" data-pin="6" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">6</button>
+        <button type="button" data-pin="7" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">7</button>
+        <button type="button" data-pin="8" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">8</button>
+        <button type="button" data-pin="9" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">9</button>
+        <button type="button" id="pinClear" class="rounded-xl bg-slate-100 py-2.5 text-xs font-semibold text-slate-600">Hapus</button>
+        <button type="button" data-pin="0" class="pin-btn rounded-xl bg-slate-100 py-2.5 text-sm font-semibold">0</button>
+        <button type="button" id="pinBack" class="rounded-xl bg-slate-100 py-2.5 text-xs font-semibold text-slate-600">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
+      <div class="min-w-0">
+        <h1 class="truncate text-sm font-bold text-slate-900">SANEERO · Katalog &amp; Gudang</h1>
+        <p class="truncate text-[11px] text-slate-500">Terhubung ke database pusat (stok, foto Drive &amp; nota grosir)</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="openAddBtn" class="btn-tap rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">+ Artikel</button>
+        <span id="fbLiveBadge" class="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">Sync...</span>
+        <button type="button" id="lockBtn" class="btn-tap rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700">Kunci</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl px-4 py-4 space-y-4">
+    <!-- Filter Bar -->
+    <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3">
+      <input id="searchInput" type="search" placeholder="Cari nama artikel, SKU, warna..." class="flex-1 min-w-[180px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:outline-none" />
+      <select id="typeFilter" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">
+        <option value="all">Semua Tipe</option>
+        <option value="Short Sleeve">Short Sleeve</option>
+        <option value="Longsleeve">Longsleeve</option>
+      </select>
+      <button type="button" id="openTypeTplBtn" class="btn-tap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">Size Chart / Tipe</button>
+      <button type="button" id="openCartBtn" class="btn-tap rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">Keranjang / Nota (<span id="cartCount">0</span>)</button>
+    </div>
+
+    <!-- Summary Strip -->
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div class="rounded-xl border border-slate-200 bg-white p-3">
+        <p class="text-[11px] text-slate-500">Total Artikel</p>
+        <p id="sumArticles" class="text-base font-bold text-slate-900">0</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-3">
+        <p class="text-[11px] text-slate-500">Total Stok Jadi</p>
+        <p id="sumPcs" class="text-base font-bold text-slate-900">0 pcs</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-3">
+        <p class="text-[11px] text-slate-500">Stok Menipis</p>
+        <p id="sumLow" class="text-base font-bold text-amber-700">0 artikel</p>
+      </div>
+      <div class="rounded-xl border border-rose-200 bg-rose-50/70 p-3">
+        <p class="text-[11px] text-rose-700">Total Reject</p>
+        <p id="sumReject" class="text-base font-bold text-rose-700">0 pcs</p>
+      </div>
+    </div>
+
+    <!-- Catalog Grid -->
+    <div id="catalogGrid" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"></div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-900">Riwayat Artikel Reject &amp; Alasan</h2>
+        <span id="rejListLabel" class="text-xs font-semibold text-rose-700">0 pcs</span>
+      </div>
+      <div id="rejectHistoryWrap" class="space-y-2"></div>
+    </div>
+  </main>
+
+  <!-- MODAL: Tambah / Edit Artikel -->
+  <div id="articleModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 id="artModalTitle" class="text-sm font-bold">Tambah Artikel</h3>
+        <button type="button" data-close="articleModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+      </div>
+      <form id="artForm" class="space-y-3 text-xs">
+        <input type="hidden" id="editId" />
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="mb-1 block font-medium">SKU</label><input id="fSku" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2" /></div>
+          <div>
+            <div class="mb-1 flex items-center justify-between">
+              <label class="font-medium">Tipe</label>
+              <button type="button" id="toggleNewTypeBtn" class="text-[10px] font-semibold text-emerald-700 hover:underline">+ Tipe Baru</button>
+            </div>
+            <select id="fType" class="w-full rounded-lg border border-slate-200 px-2.5 py-2"></select>
+            <div id="newTypeWrap" class="mt-1.5 hidden flex gap-1">
+              <input id="newTypeInput" type="text" placeholder="Mis: Oversize / Hoodie" class="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1 text-[11px]" />
+              <button type="button" id="saveNewTypeBtn" class="rounded bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white">Tambah</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="mb-1 block font-medium">Nama Artikel</label><input id="fName" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2" /></div>
+          <div><label class="mb-1 block font-medium">Warna</label><input id="fColor" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2" /></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="mb-1 block font-medium">HPP (Modal)</label><input id="fHpp" type="text" inputmode="numeric" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 money-input" placeholder="0" /></div>
+          <div><label class="mb-1 block font-medium">Harga Grosir</label><input id="fPrice" type="text" inputmode="numeric" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 money-input" placeholder="0" /></div>
+          <div><label class="mb-1 block font-medium">Ref. Ecer</label><input id="fRetail" type="text" inputmode="numeric" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 money-input" placeholder="0" /></div>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 text-center">
+          <label class="text-[10px]">S<input id="sS" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
+          <label class="text-[10px]">M<input id="sM" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
+          <label class="text-[10px]">L<input id="sL" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
+          <label class="text-[10px]">XL<input id="sXL" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
+          <label class="text-[10px]">XXL<input id="sXXL" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
+        </div>
+        <input type="hidden" id="fImgUrl" />
+        <div>
+          <label class="mb-1 block font-medium">Upload Foto (Drive jika terhubung / Lokal)</label>
+          <input id="fImgFile" type="file" accept="image/*" class="w-full text-[11px]" />
+          <p id="upStatus" class="mt-1 hidden text-[11px] text-emerald-700"></p>
+        </div>
+        <p class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600">Mockup &amp; ukuran (cm) <strong>otomatis mengikuti Tipe Baju</strong> yang dipilih — atur sekali saja lewat tombol <strong>Size Chart / Tipe</strong> agar Google Drive hemat.</p>
+        <button type="submit" class="btn-tap w-full rounded-lg bg-slate-900 py-2.5 text-xs font-semibold text-white">Simpan Artikel</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Tambah ke Keranjang (Multi-Size) -->
+  <div id="saleModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-sm font-bold">Tambah ke Keranjang / Nota</h3>
+        <button type="button" data-close="saleModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+      </div>
+      <form id="saleForm" class="space-y-3 text-xs">
+        <div><label class="mb-1 block font-medium">Artikel</label><select id="slArt" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2"></select></div>
+        <div>
+          <label class="mb-1 block font-medium">Jenis Harga</label>
+          <select id="slTier" class="w-full rounded-lg border border-slate-200 px-2.5 py-2">
+            <option value="wholesale">Harga Grosir</option>
+            <option value="retail">Harga Ecer</option>
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block font-medium">Jumlah per Ukuran (isi yang dibeli saja)</label>
+          <div class="grid grid-cols-5 gap-1.5 text-center">
+            <label class="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-[10px]">S <span id="avlS" class="text-slate-400"></span><input id="slS" type="number" min="0" value="0" class="sl-sz-inp mt-0.5 w-full rounded border border-slate-200 bg-white py-1 text-center text-xs font-semibold" /></label>
+            <label class="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-[10px]">M <span id="avlM" class="text-slate-400"></span><input id="slM" type="number" min="0" value="0" class="sl-sz-inp mt-0.5 w-full rounded border border-slate-200 bg-white py-1 text-center text-xs font-semibold" /></label>
+            <label class="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-[10px]">L <span id="avlL" class="text-slate-400"></span><input id="slL" type="number" min="0" value="0" class="sl-sz-inp mt-0.5 w-full rounded border border-slate-200 bg-white py-1 text-center text-xs font-semibold" /></label>
+            <label class="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-[10px]">XL <span id="avlXL" class="text-slate-400"></span><input id="slXL" type="number" min="0" value="0" class="sl-sz-inp mt-0.5 w-full rounded border border-slate-200 bg-white py-1 text-center text-xs font-semibold" /></label>
+            <label class="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-[10px]">XXL <span id="avlXXL" class="text-slate-400"></span><input id="slXXL" type="number" min="0" value="0" class="sl-sz-inp mt-0.5 w-full rounded border border-slate-200 bg-white py-1 text-center text-xs font-semibold" /></label>
+          </div>
+        </div>
+        <p id="slTotal" class="rounded-lg bg-slate-50 px-3 py-2 font-semibold text-slate-800">Subtotal: Rp0</p>
+        <button type="submit" class="w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white">Masukkan ke Keranjang</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Keranjang / Eksekusi Nota -->
+  <div id="cartModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">Keranjang / Nota Pembelian</h3>
+        <button type="button" data-close="cartModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+      </div>
+      <div id="cartItemsWrap" class="space-y-2 max-h-56 overflow-y-auto"></div>
+      <form id="checkoutForm" class="space-y-3 border-t border-slate-200 pt-3 text-xs">
+        <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+          <p class="text-[11px] font-bold text-slate-800">Data Pembeli / Toko (Wajib)</p>
+          <div>
+            <label class="mb-0.5 block font-medium text-slate-700">Nama Toko Pembeli *</label>
+            <input id="ckStore" required placeholder="Misal: Toko Bintang Jaya" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
+          </div>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <label class="mb-0.5 block font-medium text-slate-700">Siapa yang Order *</label>
+              <input id="ckBuyerName" required placeholder="Nama pemesan / PIC" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label class="mb-0.5 block font-medium text-slate-700">Nomor HP / WA *</label>
+              <input id="ckBuyerPhone" type="tel" required placeholder="Misal: 081234567890" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5" />
+            </div>
+          </div>
+          <div>
+            <label class="mb-0.5 block font-medium text-slate-700">Alamat Toko *</label>
+            <textarea id="ckBuyerAddress" required rows="2" placeholder="Jalan, kecamatan, kota/kabupaten" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"></textarea>
+          </div>
+          <p class="text-[10px] text-slate-500">Data pembeli dikirim langsung ke Aplikasi Pusat dan tidak disimpan di aplikasi ini.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="mb-1 block font-medium">Pilihan Pembelian</label>
+            <select id="ckMethod" class="w-full rounded-lg border border-slate-200 px-2.5 py-2">
+              <option value="Transfer">Transfer</option>
+              <option value="Cash">Cash</option>
+              <option value="Bon/Tempo">Bon / Tempo</option>
+            </select>
+          </div>
+          <div id="ckMonthsWrap" class="hidden">
+            <label class="mb-1 block font-medium">Jatuh Tempo Bon</label>
+            <select id="ckMonths" class="w-full rounded-lg border border-slate-200 px-2.5 py-2">
+              <option value="1">1 Bulan</option>
+              <option value="2">2 Bulan</option>
+              <option value="3">3 Bulan</option>
+              <option value="6">6 Bulan</option>
+            </select>
+          </div>
+        </div>
+        <p id="ckGrandTotal" class="rounded-lg bg-slate-900 px-3 py-2.5 text-sm font-bold text-white flex justify-between"><span>Total Nota</span><span>Rp0</span></p>
+        <div class="flex gap-2">
+          <button type="button" id="copyWaBtn" class="flex-1 rounded-lg border border-slate-300 py-2 font-semibold text-slate-700">Salin Nota WA</button>
+          <button type="submit" class="flex-1 rounded-lg bg-emerald-700 py-2 font-semibold text-white">Eksekusi &amp; Potong Stok</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Konfirmasi Hapus Artikel -->
+  <div id="delModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-xl">
+      <h3 class="text-sm font-bold">Hapus Artikel?</h3>
+      <p id="delText" class="mt-1.5 text-xs text-slate-500"></p>
+      <input type="hidden" id="delTarget" />
+      <div class="mt-4 flex gap-2">
+        <button type="button" data-close="delModal" class="flex-1 rounded-lg border border-slate-200 py-2 text-xs font-semibold">Batal</button>
+        <button type="button" id="delConfirmBtn" class="flex-1 rounded-lg bg-rose-600 py-2 text-xs font-semibold text-white">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Catat Artikel Reject -->
+  <div id="rejectModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Catat Artikel Reject</h3>
+        <button type="button" data-close="rejectModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+      </div>
+      <form id="rejectForm" class="space-y-3 text-xs">
+        <input type="hidden" id="rjArtId" />
+        <p id="rjArtInfo" class="rounded-lg bg-slate-50 px-3 py-2 font-semibold text-slate-800"></p>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="mb-1 block font-medium">Ukuran</label>
+            <select id="rjSize" class="w-full rounded-lg border border-slate-200 px-2.5 py-2"></select>
+          </div>
+          <div>
+            <label class="mb-1 block font-medium">Jumlah Reject (pcs)</label>
+            <input id="rjQty" type="number" min="1" value="1" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2" />
+          </div>
+        </div>
+        <div>
+          <label class="mb-1 block font-medium">Alasan Reject</label>
+          <select id="rjReason" class="w-full rounded-lg border border-slate-200 px-2.5 py-2">
+            <option>Sablon miring / retak</option>
+            <option>Jahitan meleset / lepas</option>
+            <option>Kain sobek / bolong</option>
+            <option>Noda / kotor</option>
+            <option>Salah ukuran</option>
+            <option>Rusak di gudang</option>
+            <option>Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block font-medium">Catatan Tambahan (Opsional)</label>
+          <input id="rjNote" placeholder="Misal: luntur di bagian dada" class="w-full rounded-lg border border-slate-200 px-2.5 py-2" />
+        </div>
+        <button type="submit" class="w-full rounded-lg bg-rose-600 py-2.5 font-semibold text-white hover:bg-rose-700">Simpan Reject &amp; Potong Stok</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Lihat Mockup & Keterangan Ukuran (cm) -->
+  <div id="mockupViewModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="mvTitle" class="text-sm font-bold text-slate-900">Mockup &amp; Ukuran (cm)</h3>
+        <button type="button" data-close="mockupViewModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+      </div>
+      <img id="mvImg" alt="Foto mockup / size chart" class="hidden max-h-[55vh] w-full rounded-xl border border-slate-200 object-contain bg-slate-50" />
+      <div id="mvSizeNotes" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 whitespace-pre-wrap"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Atur Size Chart / Mockup per Tipe Baju (Upload 1x) -->
+  <div id="typeTemplateModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Mockup &amp; Size Chart per Tipe Baju</h3>
+        <button type="button" data-close="typeTemplateModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+      </div>
+      <p class="text-[11px] text-slate-500">Cukup upload 1 kali per tipe baju — otomatis dipakai semua artikel dengan tipe tersebut (hemat penyimpanan Google Drive).</p>
+      <form id="typeTemplateForm" class="space-y-3 text-xs">
+        <div>
+          <label class="mb-1 block font-medium">Pilih Tipe Baju</label>
+          <select id="tplTypeSelect" class="w-full rounded-lg border border-slate-200 px-2.5 py-2"></select>
+        </div>
+        <div>
+          <label class="mb-1 block font-medium">Upload Foto Mockup / Size Chart (1x per tipe)</label>
+          <input id="tplFile" type="file" accept="image/*" class="w-full text-[11px]" />
+          <p id="tplStatus" class="mt-1 hidden text-[11px] text-emerald-700"></p>
+          <img id="tplPreview" alt="Preview mockup tipe" class="mt-2 hidden max-h-40 w-full rounded-lg border border-slate-200 object-contain bg-slate-50" />
+        </div>
+        <div>
+          <label class="mb-1 block font-medium">Keterangan Ukuran Pakaian (cm)</label>
+          <textarea id="tplNotes" rows="3" placeholder="S: 48×68 cm&#10;M: 50×70 cm&#10;L: 52×72 cm&#10;XL: 54×74 cm&#10;XXL: 56×76 cm" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"></textarea>
+        </div>
+        <button type="submit" class="w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white">Simpan untuk Semua Artikel Tipe Ini</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    
+    function parseMoney(v) {
+      return Number(String(v == null ? '' : v).replace(/[^\d]/g, '')) || 0;
+    }
+    function formatMoneyStr(v) {
+      const n = parseMoney(v);
+      return n ? n.toLocaleString('id-ID') : '';
+    }
+    function setMoneyVal(id, v) {
+      const el = typeof id === 'string' ? document.getElementById(id) : id;
+      if (!el) return;
+      const n = Number(v || 0);
+      el.value = n > 0 ? Math.round(n).toLocaleString('id-ID') : '';
+    }
+    function bindMoneyInputs(root) {
+      (root || document).querySelectorAll('.money-input').forEach(el => {
+        if (el.dataset.moneyBound) return;
+        el.dataset.moneyBound = '1';
+        el.addEventListener('input', () => {
+          const digits = el.value.replace(/[^\d]/g, '');
+          el.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+        });
+        if (el.value) {
+          const digits = el.value.replace(/[^\d]/g, '');
+          el.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+        }
+      });
+    }
+const STORAGE_KEY = 'saneero_pusat_v1';
+    const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+    function formatRp(n) { return 'Rp' + Math.round(Number(n || 0)).toLocaleString('id-ID'); }
+    function totStock(a) { return SIZES.reduce((s, sz) => s + Number(a.stock?.[sz] || 0), 0); }
+    function teeSvg(c) {
+      const m = { black: '#1e293b', white: '#f8fafc', navy: '#1e3a8a', cream: '#fef3c7' };
+      const l = String(c || '').toLowerCase();
+      let fill = '#334155';
+      for (const k in m) if (l.includes(k)) { fill = m[k]; break; }
+      const ink = (fill === '#f8fafc' || fill === '#fef3c7') ? '#334155' : '#f1f5f9';
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="12" fill="#f1f5f9"/><path d="M36 22l12-6h24l12 6 20 16-12 16-10-6v52H38V48l-10 6-12-16z" fill="${fill}" stroke="#334155" stroke-width="2"/><text x="60" y="64" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="${ink}">SANEERO</text></svg>`);
+    }
+    function defaultState() {
+      const today = new Date().toISOString().slice(0, 10);
+      return {
+        productTypes: ['Short Sleeve', 'Longsleeve'],
+        config: { brandName: 'SANEERO', driveScriptUrl: 'https://script.google.com/macros/s/AKfycbxcYmmD3VxnuSlvi-Cr-_dfoEVPZtI_hK3R-KvpovhLYpEyBTiqdurZC2LWBOtoFPvSjw/exec', driveToken: 'staystylish', lowStockThreshold: 12, pins: { pusat: '1234', gudang: '2222', keuangan: '3333', produksi: '4444' } },
+        articles: [
+          { id: 'SNR-SS-001', name: 'Wholesome', type: 'Short Sleeve', color: 'Black', hpp: 42000, wholesalePrice: 60000, imageUrl: '', firstStockDate: today, lastRestockDate: today, stock: { S: 2, M: 3, L: 4, XL: 1, XXL: 0 } },
+          { id: 'SNR-LS-002', name: 'DW About Tomorrow', type: 'Longsleeve', color: 'White', hpp: 48000, wholesalePrice: 66000, imageUrl: '', firstStockDate: today, lastRestockDate: today, stock: { S: 4, M: 8, L: 10, XL: 6, XXL: 4 } }
+        ],
+        sales: [], debts: [], cashflow: [], batches: [], fabricRolls: 12, rejects: []
+      };
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p && Array.isArray(p.articles)) {
+            if (!Array.isArray(p.productTypes) || !p.productTypes.length) p.productTypes = ['Short Sleeve', 'Longsleeve'];
+            return p;
+          }
+        }
+      } catch (e) {}
+      return defaultState();
+    }
+    function saveState() {
+      try { state._updatedAt = Date.now(); localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (typeof scheduleFirebasePush === 'function') scheduleFirebasePush();
+    }
+    let state = loadState();
+    let pinBuf = '';
+    let pendingImg = '';
+    let pendingDriveId = '';
+    let pendingMockupUrl = '';
+    let pendingMockupFileId = '';
+
+    function toast(msg) {
+      const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+    function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
+
+    function updDots() {
+      document.querySelectorAll('#pinDots span').forEach((d, i) => d.className = i < pinBuf.length ? 'h-3 w-3 rounded-full bg-slate-900' : 'h-3 w-3 rounded-full bg-slate-200');
+    }
+    document.querySelectorAll('.pin-btn').forEach(b => b.addEventListener('click', () => {
+      const target = state.config?.pins?.gudang || '2222';
+      if (pinBuf.length < target.length) {
+        pinBuf += b.dataset.pin; updDots();
+        if (pinBuf.length === target.length) setTimeout(() => {
+          if (pinBuf === target || pinBuf === (state.config?.pins?.pusat || '1234')) {
+            document.getElementById('pinOverlay').classList.add('hidden');
+            document.getElementById('pinError').classList.add('hidden');
+            pinBuf = ''; updDots(); render();
+          } else { document.getElementById('pinError').classList.remove('hidden'); pinBuf = ''; updDots(); }
+        }, 120);
+      }
+    }));
+    document.getElementById('pinClear').addEventListener('click', () => { pinBuf = ''; updDots(); });
+    document.getElementById('pinBack').addEventListener('click', () => { pinBuf = pinBuf.slice(0, -1); updDots(); });
+    document.getElementById('lockBtn').addEventListener('click', () => { pinBuf = ''; updDots(); document.getElementById('pinOverlay').classList.remove('hidden'); });
+
+    
+    function ensureProductTypes() {
+      if (!Array.isArray(state.productTypes) || !state.productTypes.length) state.productTypes = ['Short Sleeve', 'Longsleeve'];
+      (state.articles || []).forEach(a => { if (a.type && !state.productTypes.includes(a.type)) state.productTypes.push(a.type); });
+    }
+    function renderTypeOptions(selectedType) {
+      ensureProductTypes();
+      const filterEl = document.getElementById('typeFilter');
+      const curF = filterEl.value || 'all';
+      filterEl.innerHTML = '<option value="all">Semua Tipe</option>' + state.productTypes.map(t => `<option value="${t}">${t}</option>`).join('');
+      if ([...filterEl.options].some(o => o.value === curF)) filterEl.value = curF;
+
+      const fTypeEl = document.getElementById('fType');
+      const target = selectedType || fTypeEl.value || state.productTypes[0];
+      fTypeEl.innerHTML = state.productTypes.map(t => `<option value="${t}">${t}</option>`).join('');
+      if (state.productTypes.includes(target)) fTypeEl.value = target;
+    }
+    document.getElementById('toggleNewTypeBtn').addEventListener('click', () => {
+      document.getElementById('newTypeWrap').classList.toggle('hidden');
+      document.getElementById('newTypeInput').focus();
+    });
+    document.getElementById('saveNewTypeBtn').addEventListener('click', () => {
+      const val = document.getElementById('newTypeInput').value.trim();
+      if (!val) { toast('Isi nama tipe baju dulu.'); return; }
+      ensureProductTypes();
+      if (!state.productTypes.some(t => t.toLowerCase() === val.toLowerCase())) {
+        state.productTypes.push(val);
+        saveState();
+      }
+      document.getElementById('newTypeInput').value = '';
+      document.getElementById('newTypeWrap').classList.add('hidden');
+      renderTypeOptions(val);
+      toast(`Tipe "${val}" ditambahkan.`);
+    });
+
+    function render() {
+      renderTypeOptions();
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const tf = document.getElementById('typeFilter').value;
+      const lowT = Number(state.config?.lowStockThreshold || 12);
+      document.getElementById('sumArticles').textContent = state.articles.length;
+      document.getElementById('sumPcs').textContent = state.articles.reduce((s, a) => s + totStock(a), 0) + ' pcs';
+      document.getElementById('sumLow').textContent = state.articles.filter(a => totStock(a) <= lowT).length + ' artikel';
+      const rejects = state.rejects || [];
+      const totRej = rejects.reduce((s, r) => s + Number(r.qty || 0), 0);
+      document.getElementById('sumReject').textContent = totRej + ' pcs';
+      document.getElementById('rejListLabel').textContent = totRej + ' pcs';
+      document.getElementById('rejectHistoryWrap').innerHTML = rejects.length ? rejects.map(r => `
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-2 text-xs">
+          <div>
+            <span class="font-bold text-rose-800">${r.qty} pcs</span> · <span class="font-semibold text-slate-900">${r.articleName}</span>
+            <span class="text-slate-500">(${r.stage || 'Gudang'})</span>
+            <div class="text-[11px] text-rose-700">Alasan: ${r.reason}${r.note ? ' — ' + r.note : ''}</div>
+          </div>
+          <span class="text-[10px] text-slate-400">${r.date}</span>
+        </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada catatan artikel reject.</p>';
+
+      const list = state.articles.filter(a => (!q || (a.name + ' ' + a.id + ' ' + a.color).toLowerCase().includes(q)) && (tf === 'all' || a.type === tf));
+      const grid = document.getElementById('catalogGrid');
+      if (!list.length) { grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">Belum ada artikel cocok.</div>'; return; }
+      grid.innerHTML = list.map(a => `
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white flex flex-col">
+          <div class="relative aspect-[4/3] bg-slate-100">
+            <img src="${a.imageUrl || teeSvg(a.color)}" alt="${a.name}" class="h-full w-full object-cover" />
+            <span class="absolute top-2 left-2 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-medium text-white">${a.type}</span>
+          </div>
+          <div class="p-3.5 flex flex-col flex-1">
+            <div class="flex justify-between gap-2">
+              <div><h3 class="text-sm font-bold">${a.name}</h3><p class="text-[11px] text-slate-500">${a.id} · ${a.color}</p></div>
+              <span class="text-sm font-bold">${totStock(a)} pcs</span>
+            </div>
+            <p class="mt-1 text-xs"><span class="font-semibold text-emerald-700">Grosir ${formatRp(a.wholesalePrice)}</span> <span class="text-[11px] text-slate-400">· Ecer ${formatRp(a.retailRef || 0)}</span></p>
+            <div class="mt-2.5 grid grid-cols-5 gap-1 text-center text-[10px]">
+              ${SIZES.map(sz => {
+                const v = Number(a.stock?.[sz] || 0);
+                return `<div class="rounded-lg border ${v === 0 ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50'} py-1">
+                  <div class="text-[9px] text-slate-400">${sz}</div>
+                  <div class="flex items-center justify-center gap-0.5 font-bold">
+                    <button type="button" data-adj="${a.id}|${sz}|-1" class="adj-btn px-0.5 text-slate-400 hover:text-slate-900">-</button>
+                    <span>${v}</span>
+                    <button type="button" data-adj="${a.id}|${sz}|1" class="adj-btn px-0.5 text-slate-400 hover:text-slate-900">+</button>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+            ${((state.typeTemplates?.[a.type]?.mockupUrl || state.typeTemplates?.[a.type]?.sizeNotes) || a.mockupUrl || a.sizeNotes) ? `<button type="button" data-mockup="${a.id}" class="mockup-btn mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">Lihat Mockup / Ukuran (${a.type})</button>` : ''}
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
+              <button type="button" data-edit="${a.id}" class="edit-btn flex-1 rounded-lg border border-slate-200 py-1.5 text-[11px] font-semibold text-slate-700">Edit</button>
+              <button type="button" data-sell="${a.id}" class="sell-btn flex-1 rounded-lg bg-slate-900 py-1.5 text-[11px] font-semibold text-white">+ Keranjang</button>
+              <button type="button" data-rej="${a.id}" class="rej-btn rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800">Reject</button>
+              <button type="button" data-del="${a.id}" class="del-btn rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] font-semibold text-rose-700">Hapus</button>
+            </div>
+          </div>
+        </div>`).join('');
+
+      grid.querySelectorAll('.adj-btn').forEach(b => b.addEventListener('click', () => {
+        const [id, sz, delta] = b.dataset.adj.split('|');
+        const art = state.articles.find(x => x.id === id); if (!art) return;
+        art.stock[sz] = Math.max(0, Number(art.stock[sz] || 0) + Number(delta));
+        saveState(); render();
+      }));
+      grid.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => openEdit(b.dataset.edit)));
+      grid.querySelectorAll('.sell-btn').forEach(b => b.addEventListener('click', () => openSale(b.dataset.sell)));
+      grid.querySelectorAll('.mockup-btn').forEach(b => b.addEventListener('click', () => {
+        const a = state.articles.find(x => x.id === b.dataset.mockup); if (!a) return;
+        const tpl = state.typeTemplates?.[a.type] || {};
+        const mkUrl = tpl.mockupUrl || a.mockupUrl || '';
+        const mkNotes = tpl.sizeNotes || a.sizeNotes || '';
+        document.getElementById('mvTitle').textContent = `Mockup & Ukuran — Tipe ${a.type}`;
+        const img = document.getElementById('mvImg');
+        if (mkUrl) { img.src = mkUrl; img.classList.remove('hidden'); } else { img.classList.add('hidden'); }
+        const notes = document.getElementById('mvSizeNotes');
+        if (mkNotes) { notes.textContent = mkNotes; notes.classList.remove('hidden'); } else { notes.classList.add('hidden'); }
+        openModal('mockupViewModal');
+      }));
+      grid.querySelectorAll('.rej-btn').forEach(b => b.addEventListener('click', () => {
+        const a = state.articles.find(x => x.id === b.dataset.rej); if (!a) return;
+        document.getElementById('rjArtId').value = a.id;
+        document.getElementById('rjArtInfo').textContent = `${a.name} (${a.color}) — Total stok: ${totStock(a)} pcs`;
+        document.getElementById('rjSize').innerHTML = SIZES.map(sz => `<option value="${sz}">${sz} (sisa ${Number(a.stock?.[sz] || 0)} pcs)</option>`).join('');
+        document.getElementById('rjQty').value = 1;
+        document.getElementById('rjNote').value = '';
+        openModal('rejectModal');
+      }));
+      grid.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', () => {
+        const a = state.articles.find(x => x.id === b.dataset.del); if (!a) return;
+        document.getElementById('delTarget').value = a.id;
+        document.getElementById('delText').textContent = `Hapus "${a.name} (${a.color})" dari katalog & stok?`;
+        openModal('delModal');
+      }));
+    }
+
+    document.getElementById('searchInput').addEventListener('input', render);
+    document.getElementById('typeFilter').addEventListener('change', render);
+
+    document.getElementById('openAddBtn').addEventListener('click', () => {
+      document.getElementById('artModalTitle').textContent = 'Tambah Artikel';
+      document.getElementById('artForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('upStatus').classList.add('hidden');
+      pendingImg = ''; pendingDriveId = ''; pendingMockupUrl = ''; pendingMockupFileId = ''; openModal('articleModal');
+    });
+
+    function openEdit(id) {
+      const a = state.articles.find(x => x.id === id); if (!a) return;
+      document.getElementById('artModalTitle').textContent = 'Edit: ' + a.name;
+      document.getElementById('editId').value = a.id;
+      document.getElementById('fSku').value = a.id;
+      document.getElementById('fType').value = a.type;
+      document.getElementById('fName').value = a.name;
+      document.getElementById('fColor').value = a.color;
+      setMoneyVal('fHpp', a.hpp || 0);
+      setMoneyVal('fPrice', a.wholesalePrice || 0);
+      setMoneyVal('fRetail', a.retailRef || 0);
+      document.getElementById('fImgUrl').value = a.imageUrl || '';
+      SIZES.forEach(sz => document.getElementById('s' + sz).value = a.stock?.[sz] || 0);
+      pendingImg = ''; pendingDriveId = a.driveFileId || ''; pendingMockupUrl = a.mockupUrl || ''; pendingMockupFileId = a.mockupFileId || ''; openModal('articleModal');
+    }
+
+    document.getElementById('fImgFile').addEventListener('change', (e) => {
+      const file = e.target.files?.[0]; if (!file) return;
+      const st = document.getElementById('upStatus'); st.classList.remove('hidden');
+      const r = new FileReader();
+      r.onload = async () => {
+        const d = String(r.result || '');
+        if (state.config?.driveScriptUrl) {
+          st.textContent = 'Mengunggah ke Google Drive...';
+          try {
+            const resp = await fetch(state.config.driveScriptUrl, {
+              method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'upload', token: state.config.driveToken || 'staystylish', sku: document.getElementById('fSku').value, fileName: file.name, mimeType: file.type || 'image/jpeg', base64: d })
+            });
+            const j = await resp.json();
+            if (j && j.ok) { document.getElementById('fImgUrl').value = j.thumbnailUrl; pendingDriveId = j.fileId || ''; st.textContent = 'Foto tersimpan di Google Drive.'; return; }
+          } catch (err) {}
+        }
+        pendingImg = d; st.textContent = 'Disimpan lokal (mode demo).';
+      };
+      r.readAsDataURL(file);
+    });
+
+    document.getElementById('artForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const today = new Date().toISOString().slice(0, 10);
+      const obj = {
+        id: document.getElementById('fSku').value.trim(),
+        name: document.getElementById('fName').value.trim(),
+        type: document.getElementById('fType').value,
+        color: document.getElementById('fColor').value.trim(),
+        hpp: parseMoney(document.getElementById('fHpp').value),
+        wholesalePrice: parseMoney(document.getElementById('fPrice').value),
+        retailRef: parseMoney(document.getElementById('fRetail').value),
+        imageUrl: document.getElementById('fImgUrl').value.trim() || pendingImg || '',
+        driveFileId: pendingDriveId || '',
+        mockupUrl: pendingMockupUrl || '',
+        mockupFileId: pendingMockupFileId || '',
+        sizeNotes: '',
+        stock: { S: +document.getElementById('sS').value, M: +document.getElementById('sM').value, L: +document.getElementById('sL').value, XL: +document.getElementById('sXL').value, XXL: +document.getElementById('sXXL').value }
+      };
+      if (editId) {
+        const i = state.articles.findIndex(x => x.id === editId);
+        if (i >= 0) { obj.firstStockDate = state.articles[i].firstStockDate; obj.lastRestockDate = state.articles[i].lastRestockDate; if (!obj.imageUrl) obj.imageUrl = state.articles[i].imageUrl;
+          if (!obj.mockupUrl) obj.mockupUrl = state.articles[i].mockupUrl || '';
+          if (!obj.mockupFileId) obj.mockupFileId = state.articles[i].mockupFileId || ''; state.articles[i] = obj; }
+      } else { obj.firstStockDate = today; obj.lastRestockDate = today; state.articles.unshift(obj); }
+      saveState(); closeModal('articleModal'); render(); toast('Artikel tersimpan.');
+    });
+
+    document.getElementById('delConfirmBtn').addEventListener('click', () => {
+      const id = document.getElementById('delTarget').value;
+      state.articles = state.articles.filter(x => x.id !== id);
+      saveState(); closeModal('delModal'); render(); toast('Artikel dihapus.');
+    });
+
+    let cart = [];
+
+    function updateCartBadge() {
+      const pcs = cart.reduce((s, it) => s + Number(it.qty || 0), 0);
+      const el = document.getElementById('cartCount');
+      if (el) el.textContent = pcs;
+    }
+
+    function getUnitPrice(art, tier) {
+      if (!art) return 0;
+      return tier === 'retail' ? Number(art.retailRef || art.wholesalePrice || 0) : Number(art.wholesalePrice || 0);
+    }
+
+    function getSelectedSizes() {
+      const sizes = {};
+      let totalQty = 0;
+      SIZES.forEach(sz => {
+        const q = Math.max(0, Number(document.getElementById('sl' + sz).value || 0));
+        if (q > 0) { sizes[sz] = q; totalQty += q; }
+      });
+      return { sizes, totalQty };
+    }
+
+    function updSlTotal() {
+      const a = state.articles.find(x => x.id === document.getElementById('slArt').value);
+      const tier = document.getElementById('slTier').value;
+      const unit = getUnitPrice(a, tier);
+      SIZES.forEach(sz => {
+        document.getElementById('avl' + sz).textContent = a ? `(${Number(a.stock?.[sz] || 0)})` : '';
+      });
+      const { sizes, totalQty } = getSelectedSizes();
+      const summary = Object.entries(sizes).map(([sz, q]) => `${sz}:${q}`).join(' · ');
+      document.getElementById('slTotal').textContent = `Subtotal (${tier === 'retail' ? 'Ecer' : 'Grosir'} ${formatRp(unit)}): ${totalQty} pcs (${summary || 'belum diisi'}) — ${formatRp(unit * totalQty)}`;
+    }
+
+    function openSale(artId) {
+      document.getElementById('slArt').innerHTML = state.articles.map(a => `<option value="${a.id}">${a.name} (${a.color}) — Grosir ${formatRp(a.wholesalePrice)} / Ecer ${formatRp(a.retailRef || 0)}</option>`).join('');
+      if (artId) document.getElementById('slArt').value = artId;
+      document.getElementById('slTier').value = 'wholesale';
+      SIZES.forEach(sz => { document.getElementById('sl' + sz).value = 0; });
+      updSlTotal(); openModal('saleModal');
+    }
+
+    document.getElementById('slArt').addEventListener('change', updSlTotal);
+    document.getElementById('slTier').addEventListener('change', updSlTotal);
+    document.querySelectorAll('.sl-sz-inp').forEach(el => el.addEventListener('input', updSlTotal));
+
+    document.getElementById('saleForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const a = state.articles.find(x => x.id === document.getElementById('slArt').value); if (!a) return;
+      const tier = document.getElementById('slTier').value;
+      const { sizes, totalQty } = getSelectedSizes();
+      if (totalQty <= 0) { toast('Isi jumlah minimal 1 ukuran.'); return; }
+      for (const [sz, q] of Object.entries(sizes)) {
+        const inCart = cart.filter(it => it.articleId === a.id).reduce((s, it) => s + Number(it.sizes[sz] || 0), 0);
+        if (q + inCart > Number(a.stock?.[sz] || 0)) { toast(`Stok size ${sz} tidak cukup (sisa ${Number(a.stock?.[sz] || 0)} pcs).`); return; }
+      }
+      const unitPrice = getUnitPrice(a, tier);
+      cart.push({
+        uid: 'C-' + Date.now() + Math.random().toString(36).slice(2, 5),
+        articleId: a.id, name: a.name, color: a.color, tier, unitPrice,
+        sizes, qty: totalQty, subtotal: unitPrice * totalQty
+      });
+      updateCartBadge();
+      closeModal('saleModal');
+      toast(`${a.name} (${totalQty} pcs) masuk ke keranjang.`);
+    });
+
+    document.getElementById('rejectForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const a = state.articles.find(x => x.id === document.getElementById('rjArtId').value); if (!a) return;
+      const sz = document.getElementById('rjSize').value;
+      const qty = Number(document.getElementById('rjQty').value || 0);
+      const avl = Number(a.stock?.[sz] || 0);
+      if (qty <= 0 || qty > avl) { toast(`Stok ukuran ${sz} hanya sisa ${avl} pcs.`); return; }
+      a.stock[sz] = avl - qty;
+      if (!Array.isArray(state.rejects)) state.rejects = [];
+      state.rejects.unshift({
+        id: 'RJ-' + Date.now(),
+        date: new Date().toISOString().slice(0, 10),
+        batchId: a.id,
+        articleName: `${a.name} (${a.color}) · Size ${sz}`,
+        stage: 'Gudang / Katalog',
+        qty,
+        reason: document.getElementById('rjReason').value,
+        note: document.getElementById('rjNote').value.trim()
+      });
+      saveState(); closeModal('rejectModal'); render();
+      toast(`${qty} pcs reject (${sz}) dicatat & stok dipotong.`);
+    });
+
+
+    let pendingTplImg = '';
+    let pendingTplFileId = '';
+
+    function loadTplFormFor(typeName) {
+      if (!state.typeTemplates) state.typeTemplates = {};
+      const t = state.typeTemplates[typeName] || {};
+      pendingTplImg = t.mockupUrl || '';
+      pendingTplFileId = t.mockupFileId || '';
+      document.getElementById('tplNotes').value = t.sizeNotes || '';
+      document.getElementById('tplStatus').classList.add('hidden');
+      const prev = document.getElementById('tplPreview');
+      if (t.mockupUrl) { prev.src = t.mockupUrl; prev.classList.remove('hidden'); } else { prev.classList.add('hidden'); }
+    }
+
+    document.getElementById('openTypeTplBtn').addEventListener('click', () => {
+      ensureProductTypes();
+      const sel = document.getElementById('tplTypeSelect');
+      sel.innerHTML = state.productTypes.map(t => `<option value="${t}">${t}</option>`).join('');
+      loadTplFormFor(sel.value);
+      openModal('typeTemplateModal');
+    });
+    document.getElementById('tplTypeSelect').addEventListener('change', (e) => loadTplFormFor(e.target.value));
+
+    document.getElementById('tplFile').addEventListener('change', (e) => {
+      const file = e.target.files?.[0]; if (!file) return;
+      const st = document.getElementById('tplStatus'); st.classList.remove('hidden');
+      const typeName = document.getElementById('tplTypeSelect').value;
+      const r = new FileReader();
+      r.onload = async () => {
+        const d = String(r.result || '');
+        const prev = document.getElementById('tplPreview'); prev.src = d; prev.classList.remove('hidden');
+        if (state.config?.driveScriptUrl) {
+          st.textContent = 'Mengunggah ke Google Drive (1x untuk tipe ' + typeName + ')...';
+          try {
+            const resp = await fetch(state.config.driveScriptUrl, {
+              method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'upload', token: state.config.driveToken || 'staystylish', sku: 'SIZECHART-' + typeName.replace(/\s+/g, '_').toUpperCase(), fileName: 'sizechart_' + typeName + '.jpg', mimeType: file.type || 'image/jpeg', base64: d })
+            });
+            const j = await resp.json();
+            if (j && j.ok) { pendingTplImg = j.thumbnailUrl; pendingTplFileId = j.fileId || ''; st.textContent = 'Tersimpan di Google Drive (dipakai semua artikel tipe ini).'; return; }
+          } catch (err) {}
+        }
+        pendingTplImg = d; st.textContent = 'Disimpan lokal (mode demo) untuk tipe ' + typeName + '.';
+      };
+      r.readAsDataURL(file);
+    });
+
+    document.getElementById('typeTemplateForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const typeName = document.getElementById('tplTypeSelect').value;
+      if (!state.typeTemplates) state.typeTemplates = {};
+      state.typeTemplates[typeName] = {
+        mockupUrl: pendingTplImg,
+        mockupFileId: pendingTplFileId,
+        sizeNotes: document.getElementById('tplNotes').value.trim()
+      };
+      saveState(); closeModal('typeTemplateModal'); render();
+      toast(`Mockup & ukuran untuk tipe "${typeName}" disimpan.`);
+    });
+
+    updateCartBadge();
+
+    function renderCart() {
+      const wrap = document.getElementById('cartItemsWrap');
+      if (!cart.length) {
+        wrap.innerHTML = '<div class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-400">Keranjang masih kosong. Klik "+ Keranjang" pada artikel katalog.</div>';
+        document.getElementById('ckGrandTotal').innerHTML = '<span>Total Nota (0 pcs)</span><span>Rp0</span>';
+        return;
+      }
+      wrap.innerHTML = cart.map((it, idx) => {
+        const art = state.articles.find(a => a.id === it.articleId);
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900">${it.name} (${it.color})</div>
+                <div class="text-[11px] text-slate-500">${it.tier === 'retail' ? 'Ecer' : 'Grosir'} ${formatRp(it.unitPrice)} · Total ${it.qty} pcs</div>
+              </div>
+              <div class="shrink-0 text-right">
+                <div class="font-bold text-emerald-700">${formatRp(it.subtotal)}</div>
+                <button type="button" data-rm-cart="${idx}" class="rm-cart-btn text-[10px] font-semibold text-rose-600 hover:underline">Hapus</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-5 gap-1 text-center">
+              ${SIZES.map(sz => {
+                const maxAvl = art ? Number(art.stock?.[sz] || 0) : 999;
+                const curVal = Number(it.sizes?.[sz] || 0);
+                return `<label class="rounded border border-slate-200 bg-white px-1 py-0.5 text-[9px] text-slate-500">${sz} (${maxAvl})<input type="number" min="0" max="${maxAvl}" data-cart-sz="${idx}|${sz}" value="${curVal}" class="cart-sz-inp mt-0.5 w-full text-center text-[11px] font-bold text-slate-900 focus:outline-none" /></label>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }).join('');
+      wrap.querySelectorAll('.cart-sz-inp').forEach(inp => inp.addEventListener('change', () => {
+        const [idxStr, sz] = inp.dataset.cartSz.split('|');
+        const idx = Number(idxStr);
+        const it = cart[idx];
+        const art = state.articles.find(a => a.id === it.articleId);
+        const otherInCart = cart.filter((x, i) => i !== idx && x.articleId === it.articleId).reduce((s, x) => s + Number(x.sizes?.[sz] || 0), 0);
+        const maxAllowed = art ? Math.max(0, Number(art.stock?.[sz] || 0) - otherInCart) : 999;
+        let nextVal = Math.max(0, Number(inp.value || 0));
+        if (nextVal > maxAllowed) { nextVal = maxAllowed; toast(`Stok size ${sz} maksimal ${maxAllowed} pcs.`); }
+        if (nextVal > 0) it.sizes[sz] = nextVal; else delete it.sizes[sz];
+        it.qty = Object.values(it.sizes).reduce((s, q) => s + Number(q || 0), 0);
+        it.subtotal = it.qty * it.unitPrice;
+        if (it.qty === 0) cart.splice(idx, 1);
+        updateCartBadge(); renderCart();
+      }));
+      wrap.querySelectorAll('.rm-cart-btn').forEach(b => b.addEventListener('click', () => {
+        cart.splice(Number(b.dataset.rmCart), 1);
+        updateCartBadge(); renderCart();
+      }));
+      const totalPcs = cart.reduce((s, it) => s + it.qty, 0);
+      const grand = cart.reduce((s, it) => s + it.subtotal, 0);
+      document.getElementById('ckGrandTotal').innerHTML = `<span>Total Nota (${totalPcs} pcs)</span><span>${formatRp(grand)}</span>`;
+    }
+
+    document.getElementById('openCartBtn').addEventListener('click', () => {
+      document.getElementById('ckMonthsWrap').classList.toggle('hidden', document.getElementById('ckMethod').value !== 'Bon/Tempo');
+      renderCart();
+      openModal('cartModal');
+    });
+    document.getElementById('ckMethod').addEventListener('change', () => {
+      document.getElementById('ckMonthsWrap').classList.toggle('hidden', document.getElementById('ckMethod').value !== 'Bon/Tempo');
+    });
+
+    document.getElementById('copyWaBtn').addEventListener('click', async () => {
+      if (!cart.length) { toast('Keranjang masih kosong.'); return; }
+      const st = document.getElementById('ckStore').value.trim() || 'Toko';
+      const bName = document.getElementById('ckBuyerName').value.trim();
+      const bPhone = document.getElementById('ckBuyerPhone').value.trim();
+      const bAddr = document.getElementById('ckBuyerAddress').value.trim();
+      const method = document.getElementById('ckMethod').value;
+      const lines = cart.map(it => {
+        const szTxt = Object.entries(it.sizes).map(([sz, q]) => `${sz}:${q}`).join(', ');
+        return `- ${it.name} (${it.color}) [${it.tier === 'retail' ? 'Ecer' : 'Grosir'}]\n  ${szTxt} = ${it.qty} pcs x ${formatRp(it.unitPrice)} = ${formatRp(it.subtotal)}`;
+      }).join('\n');
+      const totalPcs = cart.reduce((s, it) => s + it.qty, 0);
+      const grand = cart.reduce((s, it) => s + it.subtotal, 0);
+      const buyerHeader = `Toko: ${st}` + (bName ? `\nPemesan: ${bName}` : '') + (bPhone ? `\nNo. HP: ${bPhone}` : '') + (bAddr ? `\nAlamat: ${bAddr}` : '');
+      const txt = `NOTA SANEERO\n${buyerHeader}\n\n${lines}\n\nTotal Qty: ${totalPcs} pcs\nGrand Total: ${formatRp(grand)}\nPembayaran: ${method}` + (method === 'Bon/Tempo' ? ` (${document.getElementById('ckMonths').value} bulan)` : '');
+      try { await navigator.clipboard.writeText(txt); } catch (e) { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+      toast('Nota WA disalin.');
+    });
+
+    async function sendBuyerToCentral(payload) {
+      const base = String((state && state.config && state.config.firebaseUrl) || DEFAULT_FIREBASE_URL || '').trim().replace(/\/+$/, '');
+      if (!base) return false;
+      try {
+        const res = await fetch(base + '/saneero_buyers_v1.json', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        return res.ok;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!cart.length) { toast('Keranjang masih kosong.'); return; }
+      const store = document.getElementById('ckStore').value.trim();
+      const buyerName = document.getElementById('ckBuyerName').value.trim();
+      const buyerPhone = document.getElementById('ckBuyerPhone').value.trim();
+      const buyerAddress = document.getElementById('ckBuyerAddress').value.trim();
+      if (!store || !buyerName || !buyerPhone || !buyerAddress) {
+        toast('Lengkapi nama toko, pemesan, nomor HP, dan alamat toko.');
+        return;
+      }
+      const method = document.getElementById('ckMethod').value;
+      const months = Number(document.getElementById('ckMonths').value || 1);
+      const today = new Date().toISOString().slice(0, 10);
+      const grand = cart.reduce((s, it) => s + it.subtotal, 0);
+      const totalPcs = cart.reduce((s, it) => s + it.qty, 0);
+      const orderRef = 'ORD-' + Date.now();
+      const itemsSummary = cart.map(it => `${it.name} (${it.color}) ${it.qty} pcs`).join(', ');
+
+      cart.forEach(it => {
+        const art = state.articles.find(a => a.id === it.articleId);
+        if (!art) return;
+        for (const [sz, q] of Object.entries(it.sizes)) { art.stock[sz] = Math.max(0, Number(art.stock[sz] || 0) - q); }
+        const szLabel = Object.entries(it.sizes).map(([sz, q]) => `${sz}:${q}`).join(', ');
+        state.sales.unshift({
+          id: 'S-' + Date.now() + Math.random().toString(36).slice(2, 5),
+          date: today, articleId: art.id, storeName: store,
+          qty: it.qty, size: szLabel, sizes: it.sizes,
+          priceTier: it.tier, unitPrice: it.unitPrice, total: it.subtotal, method
+        });
+      });
+
+      if (method === 'Bon/Tempo') {
+        const due = new Date(); due.setMonth(due.getMonth() + months);
+        state.debts.unshift({
+          id: 'D-' + Date.now(), storeName: store, city: '-',
+          date: today, dueDate: due.toISOString().slice(0, 10),
+          termMonths: months, total: grand, paid: 0, status: 'Belum Lunas'
+        });
+      } else {
+        state.cashflow.unshift({
+          id: 'CF-' + Date.now(), date: today, type: 'in',
+          category: 'Penjualan Produk',
+          note: `${store} (${cart.length} artikel · ${totalPcs} pcs)`,
+          method, amount: grand
+        });
+      }
+
+      // Write-only push of buyer details to central node (never saved locally in Katalog)
+      const sentBuyer = await sendBuyerToCentral({
+        id: 'BYR-' + Date.now(),
+        orderRef,
+        date: today,
+        createdAt: Date.now(),
+        storeName: store,
+        buyerName,
+        buyerPhone,
+        buyerAddress,
+        itemsSummary,
+        totalPcs,
+        total: grand,
+        method: method === 'Bon/Tempo' ? `Bon/Tempo (${months} bln)` : method
+      });
+
+      // Clear buyer inputs immediately so details do not linger in the warehouse app
+      document.getElementById('ckStore').value = '';
+      document.getElementById('ckBuyerName').value = '';
+      document.getElementById('ckBuyerPhone').value = '';
+      document.getElementById('ckBuyerAddress').value = '';
+
+      cart = [];
+      updateCartBadge();
+      saveState(); closeModal('cartModal'); render();
+      toast(sentBuyer ? 'Nota dieksekusi, stok terpotong & data pembeli terkirim ke Pusat.' : 'Nota dieksekusi & stok terpotong (data pembeli gagal dikirim — cek koneksi).');
+    });
+
+    updateCartBadge();
+    render();
+  
+    bindMoneyInputs();
+  
+    // ========== REAL-TIME FIREBASE SYNC (SANEERO LIVE) ==========
+    const DEFAULT_FIREBASE_URL = 'https://saneero-store-default-rtdb.asia-southeast1.firebasedatabase.app';
+    const DEFAULT_DRIVE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxcYmmD3VxnuSlvi-Cr-_dfoEVPZtI_hK3R-KvpovhLYpEyBTiqdurZC2LWBOtoFPvSjw/exec';
+    let _fbSyncTimer = null;
+    let _fbLastPushTs = 0;
+    let _fbApplyingRemote = false;
+
+    function getFirebaseEndpoint() {
+      const base = String((state && state.config && state.config.firebaseUrl) || DEFAULT_FIREBASE_URL || '').trim().replace(/\/+$/, '');
+      if (!base) return '';
+      return base + '/saneero_v1.json';
+    }
+
+    function ensureLiveDefaults() {
+      if (!state.config) state.config = {};
+      if (!state.config.firebaseUrl) state.config.firebaseUrl = DEFAULT_FIREBASE_URL;
+      if (!state.config.driveScriptUrl) state.config.driveScriptUrl = DEFAULT_DRIVE_SCRIPT_URL;
+    }
+
+    function setSyncBadge(status, label) {
+      const el = document.getElementById('fbLiveBadge');
+      if (!el) return;
+      el.textContent = label || (status === 'live' ? 'Live' : status === 'syncing' ? 'Menyimpan...' : 'Offline');
+      if (status === 'live') {
+        el.className = 'shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800';
+      } else if (status === 'syncing') {
+        el.className = 'shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800';
+      } else {
+        el.className = 'shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800';
+      }
+    }
+
+    async function pushToFirebase() {
+      const ep = getFirebaseEndpoint();
+      if (!ep || _fbApplyingRemote) return;
+      try {
+        setSyncBadge('syncing', 'Menyimpan...');
+        state._updatedAt = Date.now();
+        _fbLastPushTs = state._updatedAt;
+        const res = await fetch(ep, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+        if (res.ok) setSyncBadge('live', 'Terhubung');
+        else setSyncBadge('offline', 'Gagal Sync');
+      } catch (e) {
+        setSyncBadge('offline', 'Offline (Lokal)');
+      }
+    }
+
+    function scheduleFirebasePush() {
+      if (_fbApplyingRemote) return;
+      clearTimeout(_fbSyncTimer);
+      _fbSyncTimer = setTimeout(pushToFirebase, 300);
+    }
+
+    function isUserEditingForm() {
+      const ae = document.activeElement;
+      if (!ae) return false;
+      const tag = ae.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    }
+
+    function applyRemoteState(remote) {
+      if (!remote || typeof remote !== 'object' || !remote.config) return;
+      if (remote._updatedAt && Number(remote._updatedAt) <= Number(_fbLastPushTs)) return;
+      _fbApplyingRemote = true;
+      state = remote;
+      ensureLiveDefaults();
+      if (!Array.isArray(state.articles)) state.articles = [];
+      if (!Array.isArray(state.sales)) state.sales = [];
+      if (!Array.isArray(state.debts)) state.debts = [];
+      if (!Array.isArray(state.cashflow)) state.cashflow = [];
+      if (!Array.isArray(state.batches)) state.batches = [];
+      if (!Array.isArray(state.rejects)) state.rejects = [];
+      if (!Array.isArray(state.fabricInventory)) state.fabricInventory = [];
+      if (!Array.isArray(state.workers)) state.workers = [];
+      if (!Array.isArray(state.productTypes)) state.productTypes = ['Short Sleeve', 'Longsleeve'];
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      _fbApplyingRemote = false;
+      if (!isUserEditingForm()) {
+        if (typeof renderAll === 'function') renderAll();
+        else if (typeof render === 'function') render();
+      }
+      setSyncBadge('live', 'Terhubung');
+    }
+
+    async function initRealtimeSync() {
+      ensureLiveDefaults();
+      const ep = getFirebaseEndpoint();
+      if (!ep) return;
+      try {
+        const res = await fetch(ep);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.config) {
+            applyRemoteState(data);
+          } else {
+            // First-time seed into empty Firebase DB
+            await pushToFirebase();
+          }
+        }
+      } catch (e) {
+        setSyncBadge('offline', 'Offline (Lokal)');
+      }
+
+      // Real-time SSE listener via Firebase REST streaming
+      try {
+        const es = new EventSource(ep);
+        es.addEventListener('put', (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg && msg.path === '/' && msg.data) applyRemoteState(msg.data);
+          } catch (err) {}
+        });
+        es.onopen = () => setSyncBadge('live', 'Terhubung');
+        es.onerror = () => setSyncBadge('offline', 'Reconnecting...');
+      } catch (e) {}
+
+      // Light backup polling every 12s (keeps mobile browsers synced after sleep)
+      setInterval(async () => {
+        if (document.hidden || isUserEditingForm()) return;
+        try {
+          const r = await fetch(ep);
+          if (r.ok) {
+            const d = await r.json();
+            if (d && d.config && d._updatedAt !== state._updatedAt) applyRemoteState(d);
+          }
+        } catch (e) {}
+      }, 12000);
+    }
+
+    initRealtimeSync();
+  </script>
+</body>
+</html>
