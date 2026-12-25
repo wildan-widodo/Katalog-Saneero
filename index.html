@@ -56,6 +56,7 @@
       </div>
       <div class="flex items-center gap-2">
         <button type="button" id="openAddBtn" class="btn-tap rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">+ Artikel</button>
+        <button type="button" id="notifBtn" title="Notifikasi Perubahan" class="btn-tap relative rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700">🔔<span id="notifBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-4 text-white text-center">0</span></button>
         <span id="fbLiveBadge" class="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">Sync...</span>
         <button type="button" id="lockBtn" class="btn-tap rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700">Kunci</button>
       </div>
@@ -144,6 +145,11 @@
           <label class="text-[10px]">L<input id="sL" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
           <label class="text-[10px]">XL<input id="sXL" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
           <label class="text-[10px]">XXL<input id="sXXL" type="number" min="0" value="0" class="mt-0.5 w-full rounded border border-slate-200 py-1 text-center text-xs" /></label>
+        </div>
+        <div id="artCodeWrap" class="hidden rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 space-y-1.5">
+          <label class="block text-[11px] font-semibold text-amber-900">Kode Perubahan Stok (Wajib jika jumlah stok diubah)</label>
+          <input id="fAuditCode" type="text" placeholder="Contoh: OPN-01 / ADM-WLD" class="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs uppercase" />
+          <input id="fAuditNote" type="text" placeholder="Catatan / alasan perubahan (opsional)" class="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs" />
         </div>
         <input type="hidden" id="fImgUrl" />
         <div>
@@ -342,6 +348,45 @@
     </div>
   </div>
 
+  <!-- MODAL: Kode Perubahan Stok Cepat -->
+  <div id="stockCodeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-xs rounded-2xl bg-white p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Ubah Stok</h3>
+        <button type="button" data-close="stockCodeModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+      </div>
+      <form id="stockCodeForm" class="space-y-3 text-xs">
+        <input type="hidden" id="scArtId" />
+        <input type="hidden" id="scSize" />
+        <input type="hidden" id="scDelta" />
+        <p id="scInfo" class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 font-medium text-slate-800"></p>
+        <div>
+          <label class="mb-1 block font-semibold text-slate-700">Kode Perubahan *</label>
+          <input id="scCode" type="text" required placeholder="Contoh: OPN-01 / ADM-01" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 uppercase" />
+        </div>
+        <div>
+          <label class="mb-1 block font-medium text-slate-700">Catatan / Alasan (Opsional)</label>
+          <input id="scNote" type="text" placeholder="Mis: selisih opname / retur" class="w-full rounded-lg border border-slate-200 px-2.5 py-2" />
+        </div>
+        <button type="submit" class="btn-tap w-full rounded-lg bg-slate-900 py-2 font-semibold text-white">Simpan &amp; Catat Audit</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Notifikasi Perubahan Stok & Artikel -->
+  <div id="notifModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="max-h-[85vh] w-full max-w-md flex flex-col rounded-2xl bg-white p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Notifikasi Perubahan</h3>
+        <div class="flex items-center gap-2">
+          <button type="button" id="markReadBtn" class="text-[11px] font-semibold text-emerald-700 hover:underline">Tandai Dibaca</button>
+          <button type="button" data-close="notifModal" class="text-xs font-semibold text-slate-500">Tutup</button>
+        </div>
+      </div>
+      <div id="notifList" class="space-y-2 overflow-y-auto max-h-[60vh]"></div>
+    </div>
+  </div>
+
   <script>
     
     function parseMoney(v) {
@@ -392,7 +437,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
           { id: 'SNR-SS-001', name: 'Wholesome', type: 'Short Sleeve', color: 'Black', hpp: 42000, wholesalePrice: 60000, imageUrl: '', firstStockDate: today, lastRestockDate: today, stock: { S: 2, M: 3, L: 4, XL: 1, XXL: 0 } },
           { id: 'SNR-LS-002', name: 'DW About Tomorrow', type: 'Longsleeve', color: 'White', hpp: 48000, wholesalePrice: 66000, imageUrl: '', firstStockDate: today, lastRestockDate: today, stock: { S: 4, M: 8, L: 10, XL: 6, XXL: 4 } }
         ],
-        sales: [], debts: [], cashflow: [], batches: [], fabricRolls: 12, rejects: []
+        sales: [], debts: [], cashflow: [], batches: [], fabricRolls: 0, rejects: []
       };
     }
     function loadState() {
@@ -545,8 +590,16 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       grid.querySelectorAll('.adj-btn').forEach(b => b.addEventListener('click', () => {
         const [id, sz, delta] = b.dataset.adj.split('|');
         const art = state.articles.find(x => x.id === id); if (!art) return;
-        art.stock[sz] = Math.max(0, Number(art.stock[sz] || 0) + Number(delta));
-        saveState(); render();
+        const oldQ = Number(art.stock[sz] || 0);
+        const newQ = Math.max(0, oldQ + Number(delta));
+        if (newQ === oldQ) return;
+        document.getElementById('scArtId').value = id;
+        document.getElementById('scSize').value = sz;
+        document.getElementById('scDelta').value = delta;
+        document.getElementById('scInfo').textContent = `${art.name} (${art.color}) · Size ${sz}: ${oldQ} → ${newQ} (${Number(delta) > 0 ? '+' + delta : delta})`;
+        document.getElementById('scCode').value = '';
+        document.getElementById('scNote').value = '';
+        openModal('stockCodeModal');
       }));
       grid.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => openEdit(b.dataset.edit)));
       grid.querySelectorAll('.sell-btn').forEach(b => b.addEventListener('click', () => openSale(b.dataset.sell)));
@@ -585,6 +638,8 @@ const STORAGE_KEY = 'saneero_pusat_v1';
     document.getElementById('openAddBtn').addEventListener('click', () => {
       document.getElementById('artModalTitle').textContent = 'Tambah Artikel';
       document.getElementById('artForm').reset();
+      const _acw = document.getElementById('artCodeWrap'); if (_acw) _acw.classList.add('hidden');
+      document.getElementById('fAuditCode').value = ''; document.getElementById('fAuditNote').value = '';
       document.getElementById('editId').value = '';
       document.getElementById('upStatus').classList.add('hidden');
       pendingImg = ''; pendingDriveId = ''; pendingMockupUrl = ''; pendingMockupFileId = ''; openModal('articleModal');
@@ -593,6 +648,8 @@ const STORAGE_KEY = 'saneero_pusat_v1';
     function openEdit(id) {
       const a = state.articles.find(x => x.id === id); if (!a) return;
       document.getElementById('artModalTitle').textContent = 'Edit: ' + a.name;
+      const _acw2 = document.getElementById('artCodeWrap'); if (_acw2) _acw2.classList.remove('hidden');
+      document.getElementById('fAuditCode').value = ''; document.getElementById('fAuditNote').value = '';
       document.getElementById('editId').value = a.id;
       document.getElementById('fSku').value = a.id;
       document.getElementById('fType').value = a.type;
@@ -649,11 +706,81 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       };
       if (editId) {
         const i = state.articles.findIndex(x => x.id === editId);
-        if (i >= 0) { obj.firstStockDate = state.articles[i].firstStockDate; obj.lastRestockDate = state.articles[i].lastRestockDate; if (!obj.imageUrl) obj.imageUrl = state.articles[i].imageUrl;
-          if (!obj.mockupUrl) obj.mockupUrl = state.articles[i].mockupUrl || '';
-          if (!obj.mockupFileId) obj.mockupFileId = state.articles[i].mockupFileId || ''; state.articles[i] = obj; }
-      } else { obj.firstStockDate = today; obj.lastRestockDate = today; state.articles.unshift(obj); }
-      saveState(); closeModal('articleModal'); render(); toast('Artikel tersimpan.');
+        if (i >= 0) {
+          const prev = state.articles[i];
+          const stockDiffs = [];
+          ['S','M','L','XL','XXL'].forEach(sz => {
+            const o = Number(prev.stock?.[sz] || 0);
+            const n = Number(obj.stock[sz] || 0);
+            if (o !== n) stockDiffs.push(`${sz}: ${o}→${n} (${n > o ? '+' + (n - o) : (n - o)})`);
+          });
+          const code = document.getElementById('fAuditCode').value.trim().toUpperCase();
+          const note = document.getElementById('fAuditNote').value.trim();
+          if (stockDiffs.length > 0 && !checkBalanceCode(code)) {
+            document.getElementById('fAuditCode').focus();
+            return;
+          }
+          const fieldDiffs = [];
+          if (prev.name !== obj.name) fieldDiffs.push(`Nama: ${prev.name}→${obj.name}`);
+          if (prev.color !== obj.color) fieldDiffs.push(`Warna: ${prev.color}→${obj.color}`);
+          if (prev.type !== obj.type) fieldDiffs.push(`Tipe: ${prev.type}→${obj.type}`);
+          if (Number(prev.hpp || 0) !== Number(obj.hpp || 0)) fieldDiffs.push(`HPP: ${formatRp(prev.hpp)}→${formatRp(obj.hpp)}`);
+          if (Number(prev.wholesalePrice || 0) !== Number(obj.wholesalePrice || 0)) fieldDiffs.push(`Grosir: ${formatRp(prev.wholesalePrice)}→${formatRp(obj.wholesalePrice)}`);
+          if (Number(prev.retailRef || 0) !== Number(obj.retailRef || 0)) fieldDiffs.push(`Ecer: ${formatRp(prev.retailRef)}→${formatRp(obj.retailRef)}`);
+          obj.firstStockDate = prev.firstStockDate;
+          obj.lastRestockDate = stockDiffs.length ? today : prev.lastRestockDate;
+          if (!obj.imageUrl) obj.imageUrl = prev.imageUrl;
+          if (!obj.mockupUrl) obj.mockupUrl = prev.mockupUrl || '';
+          if (!obj.mockupFileId) obj.mockupFileId = prev.mockupFileId || '';
+          state.articles[i] = obj;
+          if (stockDiffs.length || fieldDiffs.length) {
+            logAudit({
+              action: stockDiffs.length ? 'Edit Stok & Artikel' : 'Edit Artikel',
+              code: code || '-',
+              articleId: obj.id,
+              articleName: `${obj.name} (${obj.color})`,
+              changes: [...stockDiffs, ...fieldDiffs].join(' · '),
+              note
+            });
+          }
+        }
+      } else {
+        obj.firstStockDate = today; obj.lastRestockDate = today; state.articles.unshift(obj);
+        logAudit({
+          action: 'Tambah Artikel',
+          code: 'NEW',
+          articleId: obj.id,
+          articleName: `${obj.name} (${obj.color})`,
+          changes: `Stok awal S:${obj.stock.S} M:${obj.stock.M} L:${obj.stock.L} XL:${obj.stock.XL} XXL:${obj.stock.XXL}`,
+          note: ''
+        });
+      }
+      saveState(); closeModal('articleModal'); render(); updateNotifBadge(); toast('Artikel tersimpan & tercatat.');
+    });
+
+    document.getElementById('stockCodeForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('scArtId').value;
+      const sz = document.getElementById('scSize').value;
+      const delta = Number(document.getElementById('scDelta').value || 0);
+      const code = document.getElementById('scCode').value.trim().toUpperCase();
+      const note = document.getElementById('scNote').value.trim();
+      if (!checkBalanceCode(code)) return;
+      const art = state.articles.find(x => x.id === id); if (!art) return;
+      const oldQ = Number(art.stock[sz] || 0);
+      const newQ = Math.max(0, oldQ + delta);
+      art.stock[sz] = newQ;
+      art.lastRestockDate = new Date().toISOString().slice(0, 10);
+      logAudit({
+        action: 'Edit Stok',
+        code,
+        articleId: art.id,
+        articleName: `${art.name} (${art.color})`,
+        changes: `Size ${sz}: ${oldQ}→${newQ} (${delta > 0 ? '+' + delta : delta})`,
+        note
+      });
+      saveState(); closeModal('stockCodeModal'); render(); updateNotifBadge();
+      toast(`Stok ${sz} diperbarui (${code}) & masuk audit trail.`);
     });
 
     document.getElementById('delConfirmBtn').addEventListener('click', () => {
@@ -1073,6 +1200,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       if (!Array.isArray(state.fabricInventory)) state.fabricInventory = [];
       if (!Array.isArray(state.workers)) state.workers = [];
       if (!Array.isArray(state.productTypes)) state.productTypes = ['Short Sleeve', 'Longsleeve'];
+      if (!Array.isArray(state.auditTrail)) state.auditTrail = [];
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       _fbApplyingRemote = false;
       if (!isUserEditingForm()) {
@@ -1080,6 +1208,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
         else if (typeof render === 'function') render();
       }
       setSyncBadge('live', 'Terhubung');
+      if (typeof updateNotifBadge === 'function') updateNotifBadge(true);
     }
 
     async function initRealtimeSync() {
@@ -1126,6 +1255,98 @@ const STORAGE_KEY = 'saneero_pusat_v1';
         } catch (e) {}
       }, 12000);
     }
+
+
+    const AUDIT_SEEN_KEY = 'saneero_seen_audit_gudang';
+    let _lastAuditTopTs = 0;
+
+    function checkBalanceCode(entered) {
+      const req = String((state.config && state.config.balanceCode) || '').trim().toUpperCase();
+      const val = String(entered || '').trim().toUpperCase();
+      if (!val) { toast('Kode perubahan stok wajib diisi.'); return false; }
+      if (req && val !== req) { toast('Kode balancing stok tidak cocok!'); return false; }
+      return true;
+    }
+
+    function logAudit(entry) {
+      if (!Array.isArray(state.auditTrail)) state.auditTrail = [];
+      const now = new Date();
+      state.auditTrail.unshift({
+        id: 'AUD-' + Date.now() + Math.random().toString(36).slice(2, 5),
+        ts: Date.now(),
+        date: now.toISOString().slice(0, 10),
+        time: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        app: 'Katalog',
+        action: entry.action || 'Edit Stok',
+        code: entry.code || '-',
+        articleId: entry.articleId || '-',
+        articleName: entry.articleName || '-',
+        changes: entry.changes || '-',
+        note: entry.note || ''
+      });
+      if (state.auditTrail.length > 250) state.auditTrail = state.auditTrail.slice(0, 250);
+    }
+
+    function updateNotifBadge(isRemote) {
+      const list = Array.isArray(state.auditTrail) ? state.auditTrail : [];
+      const seenTs = Number(localStorage.getItem(AUDIT_SEEN_KEY) || 0);
+      const unread = list.filter(x => Number(x.ts || 0) > seenTs).length;
+      const badge = document.getElementById('notifBadge');
+      if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('hidden', unread <= 0);
+      }
+      if (isRemote && list.length && Number(list[0].ts || 0) > _lastAuditTopTs) {
+        if (_lastAuditTopTs > 0) {
+          toast(`Notif [${list[0].app}] ${list[0].articleName}: ${list[0].changes} (Kode: ${list[0].code})`);
+        }
+        _lastAuditTopTs = Number(list[0].ts || 0);
+      } else if (list.length && !_lastAuditTopTs) {
+        _lastAuditTopTs = Number(list[0].ts || 0);
+      }
+    }
+
+    function renderNotifList() {
+      const wrap = document.getElementById('notifList');
+      if (!wrap) return;
+      const list = Array.isArray(state.auditTrail) ? state.auditTrail : [];
+      if (!list.length) {
+        wrap.innerHTML = '<p class="py-8 text-center text-xs text-slate-400">Belum ada notifikasi perubahan stok atau artikel.</p>';
+        return;
+      }
+      wrap.innerHTML = list.slice(0, 50).map(it => {
+        const badgeCls = it.app === 'Produksi' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800';
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5">
+                <span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${badgeCls}">${it.app}</span>
+                <span class="font-semibold text-slate-800">${it.action}</span>
+              </div>
+              <span class="text-[10px] text-slate-400">${it.date} ${it.time || ''}</span>
+            </div>
+            <div class="font-medium text-slate-900">${it.articleId} · ${it.articleName}</div>
+            <div class="text-[11px] text-slate-700">${it.changes}</div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span class="rounded bg-slate-900 px-1.5 py-0.5 font-semibold text-white">Kode: ${it.code}</span>
+              ${it.note ? `<span class="text-slate-500">· ${it.note}</span>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    document.getElementById('notifBtn').addEventListener('click', () => {
+      renderNotifList();
+      openModal('notifModal');
+    });
+    document.getElementById('markReadBtn').addEventListener('click', () => {
+      const list = Array.isArray(state.auditTrail) ? state.auditTrail : [];
+      const top = list.length ? Number(list[0].ts || Date.now()) : Date.now();
+      localStorage.setItem(AUDIT_SEEN_KEY, String(top));
+      updateNotifBadge(false);
+      toast('Semua notifikasi ditandai sudah dibaca.');
+    });
+    updateNotifBadge(false);
 
     initRealtimeSync();
   </script>
