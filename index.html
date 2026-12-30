@@ -551,7 +551,7 @@
         <p id="scInfo" class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 font-medium text-slate-800"></p>
         <div>
           <label class="mb-1 block font-semibold text-slate-700">Kode Balancing Stok *</label>
-          <input id="scCode" type="text" required placeholder="Masukkan Kode Balancing dari Pusat" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 uppercase" />
+          <input id="scCode" type="text" placeholder="Opsional jika Kode Balancing Pusat kosong" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 uppercase" />
         </div>
         <div>
           <label class="mb-1 block font-medium text-slate-700">Catatan / Alasan (Opsional)</label>
@@ -598,7 +598,7 @@
         </div>
         <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-2">
           <label class="mb-1 block text-[11px] font-semibold text-amber-900">Kode Balancing Stok *</label>
-          <input id="etCode" type="text" required placeholder="Masukkan Kode Balancing" class="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs uppercase" />
+          <input id="etCode" type="text" placeholder="Opsional jika Kode Balancing Pusat kosong" class="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs uppercase" />
         </div>
         <button type="submit" class="btn-tap w-full rounded-lg bg-slate-900 py-2 font-semibold text-white">Simpan Tipe</button>
       </form>
@@ -1793,8 +1793,9 @@ const STORAGE_KEY = 'saneero_pusat_v1';
     function checkBalanceCode(entered) {
       const req = String((state.config && state.config.balanceCode) || '').trim().toUpperCase();
       const val = String(entered || '').trim().toUpperCase();
-      if (!val) { toast('Kode perubahan stok wajib diisi.'); return false; }
-      if (req && val !== req) { toast('Kode balancing stok tidak cocok!'); return false; }
+      if (!req) return true; // Jika Kode Balancing di Pusat kosong, boleh langsung lanjut tanpa kode
+      if (!val) { toast('Kode balancing stok wajib diisi.'); return false; }
+      if (val !== req) { toast('Kode balancing stok tidak cocok!'); return false; }
       return true;
     }
 
