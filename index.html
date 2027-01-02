@@ -332,12 +332,22 @@
         </div>
         <input type="hidden" id="fImgUrl" />
         <div>
-          <label class="mb-1 block font-medium">Upload Foto (Drive jika terhubung / Lokal)</label>
+          <div class="mb-1 flex items-center justify-between">
+            <label class="font-medium">Upload Foto (Otomatis kompres &amp; simpan ke Drive)</label>
+            <button type="button" id="fImgClearBtn" class="hidden text-[10px] font-semibold text-rose-600 hover:underline">Hapus Foto</button>
+          </div>
+          <div id="fImgPreviewWrap" class="mb-2 hidden items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-2">
+            <img id="fImgPreview" alt="Preview foto artikel" class="h-14 w-14 rounded-lg border border-slate-200 bg-white object-cover" />
+            <div class="min-w-0 flex-1 text-[10px] text-slate-600">
+              <p class="font-semibold text-slate-800">Preview Foto Artikel</p>
+              <p id="fImgPreviewMeta" class="truncate text-slate-500">Siap disimpan</p>
+            </div>
+          </div>
           <input id="fImgFile" type="file" accept="image/*" class="w-full text-[11px]" />
-          <p id="upStatus" class="mt-1 hidden text-[11px] text-emerald-700"></p>
+          <p id="upStatus" class="mt-1 hidden text-[11px] font-medium text-emerald-700"></p>
         </div>
         <p class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600">Mockup &amp; ukuran (cm) <strong>otomatis mengikuti Tipe Baju</strong> yang dipilih — atur sekali saja lewat tombol <strong>Size Chart / Tipe</strong> agar Google Drive hemat.</p>
-        <button type="submit" class="btn-tap w-full rounded-lg bg-slate-900 py-2.5 text-xs font-semibold text-white">Simpan Artikel</button>
+        <button type="submit" id="artSubmitBtn" class="btn-tap w-full rounded-lg bg-slate-900 py-2.5 text-xs font-semibold text-white disabled:opacity-50 disabled:cursor-wait">Simpan Artikel</button>
       </form>
     </div>
   </div>
@@ -1071,6 +1081,79 @@ const STORAGE_KEY = 'saneero_pusat_v1';
     document.getElementById('searchInput').addEventListener('input', render);
     document.getElementById('typeFilter').addEventListener('change', render);
 
+    let _isUploadingArtImg = false;
+    function setArtUploadBusy(busy, msg, tone) {
+      _isUploadingArtImg = busy;
+      const btn = document.getElementById('artSubmitBtn');
+      if (btn) {
+        btn.disabled = busy;
+        btn.textContent = busy ? 'Mengunggah foto...' : 'Simpan Artikel';
+      }
+      const st = document.getElementById('upStatus');
+      if (st) {
+        if (!msg) { st.classList.add('hidden'); st.textContent = ''; }
+        else {
+          st.classList.remove('hidden');
+          st.textContent = msg;
+          st.className = 'mt-1 text-[11px] font-medium ' + (tone === 'warn' ? 'text-amber-700' : tone === 'err' ? 'text-rose-700' : tone === 'info' ? 'text-sky-700' : 'text-emerald-700');
+        }
+      }
+    }
+    function setArtImgPreview(url, meta) {
+      const wrap = document.getElementById('fImgPreviewWrap');
+      const img = document.getElementById('fImgPreview');
+      const clr = document.getElementById('fImgClearBtn');
+      const mEl = document.getElementById('fImgPreviewMeta');
+      if (!wrap || !img) return;
+      if (url) {
+        img.dataset.errStep = '0';
+        img.dataset.rawUrl = url;
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = () => handleSmartImgErr(img, 300, '');
+        img.src = smartImgUrl(url, 300, '');
+        wrap.classList.remove('hidden');
+        wrap.classList.add('flex');
+        if (clr) clr.classList.remove('hidden');
+        if (mEl) mEl.textContent = meta || (url.startsWith('data:') ? 'Foto lokal terkompresi' : 'Foto terhubung ke Google Drive');
+      } else {
+        img.removeAttribute('src');
+        wrap.classList.add('hidden');
+        wrap.classList.remove('flex');
+        if (clr) clr.classList.add('hidden');
+      }
+    }
+    function compressArticleImage(file, maxW, quality) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onerror = () => resolve('');
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => resolve(String(reader.result || ''));
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    document.getElementById('fImgClearBtn').addEventListener('click', () => {
+      document.getElementById('fImgUrl').value = '';
+      document.getElementById('fImgFile').value = '';
+      pendingImg = ''; pendingDriveId = '';
+      setArtImgPreview('', '');
+      setArtUploadBusy(false, 'Foto dihapus. Klik Simpan Artikel untuk menerapkan.', 'info');
+    });
+
     document.getElementById('openAddBtn').addEventListener('click', () => {
       document.getElementById('artModalTitle').textContent = 'Tambah Artikel';
       document.getElementById('artForm').reset();
@@ -1078,7 +1161,10 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       const _acw = document.getElementById('artCodeWrap'); if (_acw) _acw.classList.add('hidden');
       document.getElementById('fAuditCode').value = ''; document.getElementById('fAuditNote').value = '';
       document.getElementById('editId').value = '';
-      document.getElementById('upStatus').classList.add('hidden');
+      document.getElementById('fImgUrl').value = '';
+      document.getElementById('fImgFile').value = '';
+      setArtImgPreview('', '');
+      setArtUploadBusy(false, '', 'ok');
       renderTypeOptions();
       const tVal = document.getElementById('fType').value;
       document.getElementById('fSku').value = makeSkuSuggestion(tVal);
@@ -1113,34 +1199,63 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       setMoneyVal('fPrice', a.wholesalePrice || 0);
       setMoneyVal('fRetail', a.retailRef || 0);
       document.getElementById('fImgUrl').value = a.imageUrl || '';
+      document.getElementById('fImgFile').value = '';
+      setArtImgPreview(a.imageUrl || '', a.imageUrl ? (a.imageUrl.startsWith('data:') ? 'Foto tersimpan lokal' : 'Foto dari Google Drive') : '');
+      setArtUploadBusy(false, '', 'ok');
       renderArtSizesGrid(a.type, a.stock || {});
       pendingImg = ''; pendingDriveId = a.driveFileId || ''; pendingMockupUrl = a.mockupUrl || ''; pendingMockupFileId = a.mockupFileId || ''; openModal('articleModal');
     }
 
-    document.getElementById('fImgFile').addEventListener('change', (e) => {
+    document.getElementById('fImgFile').addEventListener('change', async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
-      const st = document.getElementById('upStatus'); st.classList.remove('hidden');
-      const r = new FileReader();
-      r.onload = async () => {
-        const d = String(r.result || '');
-        if (state.config?.driveScriptUrl) {
-          st.textContent = 'Mengunggah ke Google Drive...';
-          try {
-            const resp = await fetch(state.config.driveScriptUrl, {
-              method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ action: 'upload', token: state.config.driveToken || 'staystylish', sku: document.getElementById('fSku').value, fileName: file.name, mimeType: file.type || 'image/jpeg', base64: d })
-            });
-            const j = await resp.json();
-            if (j && j.ok) { document.getElementById('fImgUrl').value = j.thumbnailUrl; pendingDriveId = j.fileId || ''; st.textContent = 'Foto tersimpan di Google Drive.'; return; }
-          } catch (err) {}
+      setArtUploadBusy(true, 'Mengompres foto agar ringan & cepat...', 'info');
+      const compressed = await compressArticleImage(file, 1000, 0.8);
+      if (!compressed) {
+        setArtUploadBusy(false, 'Gagal membaca file gambar. Coba pilih foto lain.', 'err');
+        return;
+      }
+      setArtImgPreview(compressed, `Siap diunggah (~${Math.round((compressed.length * 0.75) / 1024)} KB)`);
+      const scriptUrl = state.config?.driveScriptUrl || DEFAULT_DRIVE_SCRIPT_URL;
+      if (scriptUrl) {
+        setArtUploadBusy(true, 'Mengunggah ke Google Drive...', 'info');
+        try {
+          const safeName = (file.name || 'artikel.jpg').replace(/\.[^.]+$/, '') + '.jpg';
+          const resp = await fetch(scriptUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'upload',
+              token: state.config?.driveToken || 'staystylish',
+              sku: document.getElementById('fSku').value.trim() || 'ART',
+              fileName: safeName,
+              mimeType: 'image/jpeg',
+              base64: compressed
+            })
+          });
+          const j = await resp.json();
+          if (j && j.ok) {
+            const fid = j.fileId || extractDriveId(j.thumbnailUrl || j.viewUrl || '');
+            const finalUrl = fid ? `https://lh3.googleusercontent.com/d/${fid}=w1000` : (j.thumbnailUrl || '');
+            document.getElementById('fImgUrl').value = finalUrl;
+            pendingImg = '';
+            pendingDriveId = fid || '';
+            setArtImgPreview(finalUrl, 'Tersimpan di Google Drive ✓');
+            setArtUploadBusy(false, 'Foto berhasil diunggah ke Google Drive.', 'ok');
+            return;
+          }
+          setArtUploadBusy(false, 'Drive menolak upload (' + (j?.error || 'cek token/izin') + '). Disimpan terkompresi lokal.', 'warn');
+        } catch (err) {
+          setArtUploadBusy(false, 'Koneksi ke Drive gagal — disimpan terkompresi lokal. Klik Simpan atau coba upload ulang.', 'warn');
         }
-        pendingImg = d; st.textContent = 'Disimpan lokal (mode demo).';
-      };
-      r.readAsDataURL(file);
+      }
+      pendingImg = compressed;
+      document.getElementById('fImgUrl').value = '';
+      setArtImgPreview(compressed, `Lokal terkompresi (~${Math.round((compressed.length * 0.75) / 1024)} KB)`);
     });
 
     document.getElementById('artForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (_isUploadingArtImg) { toast('Tunggu sebentar, foto masih diunggah ke Google Drive...'); return; }
       const editId = document.getElementById('editId').value;
       const today = new Date().toISOString().slice(0, 10);
       const obj = {
@@ -1181,7 +1296,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
           if (Number(prev.retailRef || 0) !== Number(obj.retailRef || 0)) fieldDiffs.push(`Ecer: ${formatRp(prev.retailRef)}→${formatRp(obj.retailRef)}`);
           obj.firstStockDate = prev.firstStockDate;
           obj.lastRestockDate = stockDiffs.length ? today : prev.lastRestockDate;
-          if (!obj.imageUrl) obj.imageUrl = prev.imageUrl;
+          if (String(prev.imageUrl || '') !== String(obj.imageUrl || '')) fieldDiffs.push(obj.imageUrl ? 'Foto artikel diperbarui' : 'Foto artikel dihapus');
           if (!obj.mockupUrl) obj.mockupUrl = prev.mockupUrl || '';
           if (!obj.mockupFileId) obj.mockupFileId = prev.mockupFileId || '';
           state.articles[i] = obj;
