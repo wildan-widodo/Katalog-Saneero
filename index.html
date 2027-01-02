@@ -260,6 +260,7 @@
     </div>
 
     <!-- Catalog Grid -->
+    <div id="dupPhotoBanner" class="mb-3 hidden rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"></div>
     <div id="catalogGrid" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"></div>
     <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
       <div class="flex items-center justify-between">
@@ -747,6 +748,37 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       if (typeof teeSvg === 'function') img.src = teeSvg(fallbackColor || '');
     }
 
+    let _uploadSeq = 0;
+    let _dupOnlyFilter = false;
+    function getPhotoKey(rawUrl, driveFileId) {
+      const fid = String(driveFileId || '').trim() || extractDriveId(rawUrl || '');
+      if (fid) return 'drive:' + fid;
+      const s = String(rawUrl || '').trim();
+      if (!s) return '';
+      return 'url:' + s.slice(0, 180) + ':' + s.length;
+    }
+    function getDupPhotoMap(articles) {
+      const map = new Map();
+      (articles || []).forEach(a => {
+        const k = getPhotoKey(a.imageUrl, a.driveFileId);
+        if (!k) return;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(a);
+      });
+      const dupIds = new Set();
+      const groups = [];
+      map.forEach((arr, k) => {
+        if (arr.length >= 2) {
+          groups.push({ key: k, articles: arr });
+          arr.forEach(a => dupIds.add(a.id));
+        }
+      });
+      return { dupIds, groups };
+    }
+    function escAttr(v) {
+      return String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     function teeSvg(c) {
       const m = { black: '#1e293b', white: '#f8fafc', navy: '#1e3a8a', cream: '#fef3c7' };
       const l = String(c || '').toLowerCase();
@@ -796,7 +828,11 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 2400);
     }
     function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
-    function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (id === 'articleModal') { _uploadSeq++; _isUploadingArtImg = false; }
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
 
     function updDots() {
@@ -994,14 +1030,39 @@ const STORAGE_KEY = 'saneero_pusat_v1';
           <span class="text-[10px] text-slate-400">${r.date}</span>
         </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada catatan artikel reject.</p>';
 
-      const list = state.articles.filter(a => (!q || (a.name + ' ' + a.id + ' ' + a.color).toLowerCase().includes(q)) && (tf === 'all' || a.type === tf));
+      const { dupIds, groups: dupGroups } = getDupPhotoMap(state.articles);
+      const dupBanner = document.getElementById('dupPhotoBanner');
+      if (dupBanner) {
+        if (dupGroups.length > 0) {
+          dupBanner.classList.remove('hidden');
+          const summary = dupGroups.map(gr => gr.articles.map(x => `${x.name} (${x.id})`).join(' = ')).join(' · ');
+          dupBanner.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-bold text-amber-900">⚠ Terdeteksi ${dupIds.size} artikel memakai foto yang sama (${dupGroups.length} grup)</p>
+                <p class="mt-0.5 text-[11px] text-amber-800 break-words">${escAttr(summary)}</p>
+              </div>
+              <button type="button" id="toggleDupFilterBtn" class="shrink-0 rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">${_dupOnlyFilter ? 'Tampilkan Semua' : 'Lihat yang Duplikat'}</button>
+            </div>`;
+          const btn = document.getElementById('toggleDupFilterBtn');
+          if (btn) btn.addEventListener('click', () => { _dupOnlyFilter = !_dupOnlyFilter; render(); });
+        } else {
+          _dupOnlyFilter = false;
+          dupBanner.classList.add('hidden');
+          dupBanner.innerHTML = '';
+        }
+      }
+      const list = state.articles.filter(a => (!_dupOnlyFilter || dupIds.has(a.id)) && (!q || (a.name + ' ' + a.id + ' ' + a.color).toLowerCase().includes(q)) && (tf === 'all' || a.type === tf));
       const grid = document.getElementById('catalogGrid');
       if (!list.length) { grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">Belum ada artikel cocok.</div>'; return; }
-      grid.innerHTML = list.map(a => `
-        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white flex flex-col">
+      grid.innerHTML = list.map(a => {
+        const isDupPhoto = dupIds.has(a.id);
+        return `
+        <div class="overflow-hidden rounded-2xl border ${isDupPhoto ? 'border-amber-400 ring-1 ring-amber-200' : 'border-slate-200'} bg-white flex flex-col">
           <div class="relative aspect-[4/3] bg-slate-100">
-            <img src="${smartImgUrl(a.imageUrl, 600, a.color)}" data-raw-url="${a.imageUrl || ''}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="handleSmartImgErr(this, 600, '${String(a.color || '').replace(/'/g, '')}')" alt="${a.name}" class="h-full w-full object-cover" />
+            <img src="${smartImgUrl(a.imageUrl, 600, a.color)}" data-art-id="${escAttr(a.id)}" data-raw-url="${escAttr(a.imageUrl || '')}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="handleSmartImgErr(this, 600, '${String(a.color || '').replace(/'/g, '')}')" alt="${escAttr(a.name)}" class="h-full w-full object-cover" />
             <span class="absolute top-2 left-2 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-medium text-white">${a.type}</span>
+            ${isDupPhoto ? '<span class="absolute bottom-2 left-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">⚠ Foto sama dgn artikel lain</span>' : ''}
           </div>
           <div class="p-3.5 flex flex-col flex-1">
             <div class="flex justify-between gap-2">
@@ -1030,7 +1091,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
               <button type="button" data-del="${a.id}" class="del-btn rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-[11px] font-semibold text-rose-700">Hapus</button>
             </div>
           </div>
-        </div>`).join('');
+        </div>`; }).join('');
 
       grid.querySelectorAll('.adj-btn').forEach(b => b.addEventListener('click', () => {
         const [id, sz, delta] = b.dataset.adj.split('|');
@@ -1147,6 +1208,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       });
     }
     document.getElementById('fImgClearBtn').addEventListener('click', () => {
+      _uploadSeq++;
       document.getElementById('fImgUrl').value = '';
       document.getElementById('fImgFile').value = '';
       pendingImg = ''; pendingDriveId = '';
@@ -1155,6 +1217,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
     });
 
     document.getElementById('openAddBtn').addEventListener('click', () => {
+      _uploadSeq++;
       document.getElementById('artModalTitle').textContent = 'Tambah Artikel';
       document.getElementById('artForm').reset();
       _skuManuallyEdited = false;
@@ -1187,6 +1250,7 @@ const STORAGE_KEY = 'saneero_pusat_v1';
 
     function openEdit(id) {
       const a = state.articles.find(x => x.id === id); if (!a) return;
+      _uploadSeq++;
       document.getElementById('artModalTitle').textContent = 'Edit: ' + a.name;
       const _acw2 = document.getElementById('artCodeWrap'); if (_acw2) _acw2.classList.remove('hidden');
       document.getElementById('fAuditCode').value = ''; document.getElementById('fAuditNote').value = '';
@@ -1208,8 +1272,11 @@ const STORAGE_KEY = 'saneero_pusat_v1';
 
     document.getElementById('fImgFile').addEventListener('change', async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
+      const mySeq = ++_uploadSeq;
+      const targetSku = document.getElementById('fSku').value.trim() || 'ART';
       setArtUploadBusy(true, 'Mengompres foto agar ringan & cepat...', 'info');
       const compressed = await compressArticleImage(file, 1000, 0.8);
+      if (mySeq !== _uploadSeq) return;
       if (!compressed) {
         setArtUploadBusy(false, 'Gagal membaca file gambar. Coba pilih foto lain.', 'err');
         return;
@@ -1219,20 +1286,23 @@ const STORAGE_KEY = 'saneero_pusat_v1';
       if (scriptUrl) {
         setArtUploadBusy(true, 'Mengunggah ke Google Drive...', 'info');
         try {
-          const safeName = (file.name || 'artikel.jpg').replace(/\.[^.]+$/, '') + '.jpg';
+          const safeSku = targetSku.replace(/[^a-zA-Z0-9_-]/g, '');
+          const safeBase = (file.name || 'artikel.jpg').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+          const safeName = `${safeSku}_${safeBase}.jpg`;
           const resp = await fetch(scriptUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               action: 'upload',
               token: state.config?.driveToken || 'staystylish',
-              sku: document.getElementById('fSku').value.trim() || 'ART',
+              sku: targetSku,
               fileName: safeName,
               mimeType: 'image/jpeg',
               base64: compressed
             })
           });
           const j = await resp.json();
+          if (mySeq !== _uploadSeq) return;
           if (j && j.ok) {
             const fid = j.fileId || extractDriveId(j.thumbnailUrl || j.viewUrl || '');
             const finalUrl = fid ? `https://lh3.googleusercontent.com/d/${fid}=w1000` : (j.thumbnailUrl || '');
@@ -1245,10 +1315,13 @@ const STORAGE_KEY = 'saneero_pusat_v1';
           }
           setArtUploadBusy(false, 'Drive menolak upload (' + (j?.error || 'cek token/izin') + '). Disimpan terkompresi lokal.', 'warn');
         } catch (err) {
+          if (mySeq !== _uploadSeq) return;
           setArtUploadBusy(false, 'Koneksi ke Drive gagal — disimpan terkompresi lokal. Klik Simpan atau coba upload ulang.', 'warn');
         }
       }
+      if (mySeq !== _uploadSeq) return;
       pendingImg = compressed;
+      pendingDriveId = '';
       document.getElementById('fImgUrl').value = '';
       setArtImgPreview(compressed, `Lokal terkompresi (~${Math.round((compressed.length * 0.75) / 1024)} KB)`);
     });
@@ -1273,6 +1346,13 @@ const STORAGE_KEY = 'saneero_pusat_v1';
         sizeNotes: '',
         stock: collectArtSizes()
       };
+      const skuNorm = String(obj.id || '').toLowerCase();
+      const dupArt = state.articles.find(x => String(x.id || '').toLowerCase() === skuNorm && (!editId || String(x.id || '').toLowerCase() !== String(editId).toLowerCase()));
+      if (dupArt) {
+        toast(`SKU "${obj.id}" sudah dipakai artikel "${dupArt.name}". Gunakan SKU unik.`);
+        document.getElementById('fSku').focus();
+        return;
+      }
       if (editId) {
         const i = state.articles.findIndex(x => x.id === editId);
         if (i >= 0) {
